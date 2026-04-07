@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025 汉语桥选拔比赛综合系统</title>
+    <!-- 引入核心库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+        body { font-family: 'Noto Sans SC', sans-serif; background-color: #f8fafc; }
+        .simulated-fullscreen {
+            position: fixed !important; top: 0 !important; left: 0 !important;
+            width: 100vw !important; height: 100vh !important;
+            z-index: 9999 !important; background: #f8fafc; overflow-y: auto;
+        }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .img-display-area {
+            width: 100%;
+            max-width: 420px;
+            margin: 0 auto 1.5rem auto;
+            border: 6px solid white;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.1);
+            background: #fff;
+            overflow: hidden;
+        }
+        .img-display-area img { width: 100%; height: auto; display: block; }
+        .debug-error { padding: 1rem; background: #fff1f2; border: 2px dashed #f43f5e; color: #e11d48; text-align: center; font-size: 0.75rem; border-radius: 1rem; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // === 数据源：中学生组 ===
+        const middleData = {
+            listening: [
+                { id: 1, dialogue: "女儿让我在回家的时候买些鸡蛋。女：今天太晚了，我们别去小张家了。男：好，明天再去吧。女：吃药了吗？现在身体怎么样？男：吃了，现在好多了。女：什么时候可以出院？男：医生说下个星期。", 
+                  questions: [
+                    { q: "1. 判断正误：女儿让买的是鸡蛋。", options: ["对", "错"], answer: "对", img: "images/q1-1.png" },
+                    { q: "2. 他们今天为什么不去小张家？", options: ["太晚了", "小张不在", "不认识路"], answer: "太晚了" },
+                    { q: "3. 他们最可能在哪儿？", options: ["学校", "医院", "饭店"], answer: "医院" }
+                  ] 
+                },
+                { id: 2, dialogue: "服务员：再见，欢迎您下次再来。男：鱼真便宜，现在三块钱一斤了。女：我买两斤。女：这个椅子怎么样？男：颜色很好，但是，它太高了。女：没关系，前面还有几个。男：走，我们过去看看。", 
+                  questions: [
+                    { q: "1. 判断正误：服务员正在欢迎客人进来。", options: ["对", "错"], answer: "错", img: "images/q2-1.png" },
+                    { q: "2. 鱼多少钱一斤？", options: ["两块钱", "三块钱", "4块钱"], answer: "三块钱" },
+                    { q: "3. 他们为什么没买这个椅子？", options: ["太高", "太贵", "颜色不好"], answer: "太高" }
+                  ] 
+                },
+                { id: 3, dialogue: "王小姐的猫是黑色的。女：今天你准备几点起床？男：我不睡了，现在就起。男：听说你们学校很大，老师很多。女：是的，我们有两百多个老师。男：那学生呢？女：学生有两千多人。", 
+                  questions: [
+                    { q: "1. 判断正误：王小姐的猫是黑色的。", options: ["对", "错"], answer: "对", img: "images/q3-1.png" },
+                    { q: "2. 男的是什么意思？", options: ["想喝水", "生病了", "不睡了"], answer: "不睡了" },
+                    { q: "3. 这个学校有多少学生？", options: ["200多", "2000多", "3000多"], answer: "2000多" }
+                  ] 
+                },
+                { id: 4, dialogue: "她在教室里，她在看书。女：我在路上买了些水果，你去洗几个？男：不想吃，我给你洗一个吧。女：你妈妈现在身体怎么样？男：比去年好多了，她让我来谢谢您。女：不客气，你也帮我向她问好。男：好的，谢谢您。", 
+                  questions: [
+                    { q: "1. 判断正误：她正在看书。", options: ["对", "错"], answer: "对", img: "images/q4-1.png" },
+                    { q: "2. 男的为什么要去洗水果？", options: ["想喝茶", "去洗几个", "想吃苹果"], answer: "去洗几个" },
+                    { q: "3. 他妈妈现在身体怎么样？", options: ["身体不错", "在住院", "不太高兴"], answer: "身体不错" }
+                  ] 
+                },
+                { id: 5, dialogue: "你们两个听我说！男：再买些鸡蛋吧，家里可能没有了。女：别买了，我中午已经买了五斤。女：还没到吗？离公司太远了。男：没呢，是很远。女：你每天坐公共汽车去公司要多长时间？男：四十分钟吧。", 
+                  questions: [
+                    { q: "1. 判断正误：女的中午已经买了鸡蛋。", options: ["对", "错"], answer: "对", img: "images/q5-1.png" },
+                    { q: "2. 女的为什么不买鸡蛋？", options: ["太贵了", "已经买了", "没钱了"], answer: "已经买了" },
+                    { q: "3. 他们最可能在哪里？", options: ["船上", "车上", "飞机上"], answer: "车上" }
+                  ] 
+                },
+                { id: 6, dialogue: "要不要喝杯牛奶？女：今天的报纸看了吗？男：我忙了一上午，没时间看。男：喂，您好，刘先生在家吗？女：他不在家，他还没下班。男：他几点下班？女：他五点下班。男：那，好吧，我今天晚上再打电话。", 
+                  questions: [
+                    { q: "1. 判断正误：图中的人在喝牛奶。", options: ["对", "错"], answer: "错", img: "images/q6-1.png" },
+                    { q: "2. 男的是什么意思？", options: ["没看报纸", "报纸丢了", "天气太热"], answer: "没看报纸" },
+                    { q: "3. 刘先生几点下班？", options: ["4点", "5点", "6点"], answer: "5点" }
+                  ] 
+                },
+                { id: 7, dialogue: "中午我们吃羊肉吧。女：儿子，多吃菜。男：好，您做的菜比饭店的还好吃。女：我们希望你下个星期就能来公司上班。男：好的，没问题。女：上班时间是上午九点到下午五点。男：谢谢，那星期一见。", 
+                  questions: [
+                    { q: "1. 判断正误：他们中午准备吃羊肉。", options: ["对", "错"], answer: "对", img: "images/q7-1.png" },
+                    { q: "2. 谈话中提到的上班时间是？", options: ["9点到5点", "8点到4点", "10点到6点"], answer: "9点到5点" },
+                    { q: "3. 他们最可能在哪里？", options: ["公司", "饭馆", "家里"], answer: "家里" }
+                  ] 
+                },
+                { id: 8, dialogue: "学跳舞要慢慢来。男：王老师，您女儿已经这么大了？女：这是我的学生，我女儿在那儿。女：请问，第十中学怎么走？男：您向前走，就在路的右边。女：谢谢你，再见。男：不客气。", 
+                  questions: [
+                    { q: "1. 判断正误：图中的人在学跳舞。", options: ["对", "错"], answer: "对", img: "images/q8-1.png" },
+                    { q: "2. 女的是什么意思？", options: ["女儿没来", "女儿在那儿", "女儿姓王"], answer: "女儿在那儿" },
+                    { q: "3. 女的要去哪里？", options: ["学校", "机场", "商店"], answer: "学校" }
+                  ] 
+                },
+                { id: 9, dialogue: "你来开车,我坐右边。女：您看这个房间怎么样？男：还可以，有没有大一点儿的？男：妈妈，你睡着了吗？女：不要说话了，快睡觉吧。男：我想吃个苹果再睡。女：苹果已经睡觉了。", 
+                  questions: [
+                    { q: "1. 判断正误：图中的人在开车。", options: ["对", "错"], answer: "错", img: "images/q9-1.png" },
+                    { q: "2. 男得想要什么样的房间？", options: ["大一些", "小一些", "干净的"], answer: "大一些" },
+                    { q: "3. 男的为什么不睡觉？", options: ["要喝水", "要吃苹果", "要看书"], answer: "要吃苹果" }
+                  ] 
+                }
+            ],
+            reading: [
+                { id: 1, title: "中国铁路发展", content: "2024年，中国已经有十六多万公里的铁路了，其中四万公里是高铁铁路。2025年，中国会花五千九百亿元，建两千六百公里的新铁路。到2030年，中国应该会有十八万公里的铁路，其中六万公里是高铁铁路。到那时候，人们坐一到三个小时的高铁就可以去更多的地方。" },
+                { id: 2, title: "苏州机器人舞狮", content: "今年2月12日是中国的元宵节，人们都非常高兴。在苏州，那里有一件非常好玩儿的事情，有几只机器狗给人们表演了舞狮，它们都表演得非常好。因为这些机器狗穿着狮子的衣服，所以看着和真的狮子差不多。大家都觉得非常有意思，也玩儿得非常开心。" },
+                { id: 3, title: "宠物坐飞机", content: "在中国，很多人都喜欢养宠物。中国已经有一亿多只宠物了。现在，中国很多航空公司都欢迎宠物坐飞机，有的机场还给宠物准备了休息的地方。刘先生是个在广州上班的上海人。今年春节的时候，他要坐飞机回家过年。他的狗也和他一起坐飞机。刘先生花了一千元给狗买飞机票。" },
+                { id: 4, title: "吴医生的减肥故事", content: "小吴是中国武汉一家医院的医生，今年31岁，他在42天里减了差不多五十斤。去年的时候，他的体重有九十多公斤。他觉得太胖了，他想要减肥，因为这样对身体非常不好。吴医生说，他希望想要减肥的人们可以多运动。他觉得让人“少吃”的减肥方法不太好。" },
+                { id: 5, title: "大熊猫回国", content: "今年，在比利时出生的三只大熊猫“天宝”“宝弟”“宝妹” 要回中国了。2014年2月，大熊猫 “星徽” 和 “好好” 来到比利时。这三只大熊猫非常可爱，比利时人都很喜欢它们。因为这三只大熊猫要一起回中国了，他们觉得很难过，所以很多人都来动物园送这三只大熊猫。" },
+                { id: 6, title: "火了的理发师", content: "李女士是中国湖南一个理发师。最近，她在网上火了。她剪发一个人三十元，很多人都想要她帮他们剪，因为她剪得又好又便宜。她在帮人剪发的时候，也在网上直播。很多人都来看她剪发，有时候有十万人一起在网上看她剪发。她说，有这么多人喜欢她是因为她剪出了他们想要的头发。" },
+                { id: 7, title: "小马宝莉快闪店", content: "你看过《小马宝莉》吗？在中国，有很多孩子都非常喜欢看。从今年10月17日开始到11月17日，“小马宝莉”快闪店来到了中国上海。在这一个月的时间里，每天上午十点到晚上十点，去店里的人们可以看到很多和“小马宝莉”有关的东西，可以玩儿很多有意思的游戏，还可以买到自己喜欢的东西。" },
+                { id: 8, title: "充电机器人", content: "在中国，现在有很多可以充电的汽车。有时候，开车的人们很难找到给车充电的地方。在浙江，一个汽车充电机器人和大家见面了。人们在手机上下单，机器人就可以“跑”到车的旁边，给车开始充电，很快它就能充好了。张先生说，充电机器人非常方便，也不贵。" }
+            ]
+        };
+
+        // === 数据源：大学生组 ===
+        const universityData = {
+            listening: [
+                { id: 1, dialogue: "小明和他的朋友正在讨论周末计划。\n小明说：“这个周末我想去爬山。天气预报说星期六会晴天。你想一起去吗？”", questions: [{ q: "1. 判断对错：小明这个周末想去游泳。", options: ["对", "错"], answer: "错" }, { q: "2. 根据对话，天气预报说星期六是什么天气？", options: ["下雨", "晴天", "多云", "阴天"], answer: "晴天" }, { q: "3. 小明邀请朋友去做什么？", options: ["游泳", "看电影", "去爬山", "吃饭"], answer: "去爬山" }] },
+                { id: 2, dialogue: "服务员说：“您好，欢迎光临。请问几位？”\n顾客回答：“两位，我们想靠窗的位子。”", questions: [{ q: "1. 判断对错：顾客一共三位。", options: ["对", "错"], answer: "错" }, { q: "2. 顾客想坐哪里？", options: ["门口", "靠窗的位子", "外面", "厨房旁边"], answer: "靠窗的位子" }, { q: "3. 服务员首先说了什么？", options: ["请问几位", "想吃点什么", "欢迎再来", "现在没有位子"], answer: "请问几位" }] },
+                { id: 3, dialogue: "老师说：“明天我们不上课，因为是中秋节。大家可以和家人一起吃月饼。”", questions: [{ q: "1. 判断对错：学生们明天还有课。", options: ["对", "错"], answer: "错" }, { q: "2. 为什么不上课？", options: ["老师生病了", "是中秋节", "要考试", "有运动会"], answer: "是中秋节" }, { q: "3. 老师建议大家做什么？", options: ["看书", "去旅行", "吃月饼", "上网课"], answer: "吃月饼" }] },
+                { id: 4, dialogue: "男生说：“我昨天在图书馆看到了你，你是不是在找那本汉语词典？”\n女生说：“对啊，后来找到了，谢谢你告诉我。”", questions: [{ q: "1. 判断对错：男生和女生在餐厅见面。", options: ["对", "错"], answer: "错" }, { q: "2. 女生昨天在图书馆找什么？", options: ["一本小说", "英语书", "汉语词典", "地图"], answer: "汉语词典" }, { q: "3. 女生最后有没有找到书？", options: ["没有", "找到了", "借错了书", "不记得了"], answer: "找到了" }] },
+                { id: 5, dialogue: "男生说：“你怎么来了这么晚？”\n女生说：“对不起，路上堵车了。”", questions: [{ q: "1. 判断对错：女生迟到了是因为睡过头了。", options: ["对", "错"], answer: "错" }, { q: "2. 女生为什么迟到？", options: ["睡过头了", "下雨了", "堵车了", "忘记时间了"], answer: "堵车了" }, { q: "3. 男生的态度是？", options: ["很生气", "很开心", "有点不满", "不关心"], answer: "有点不满" }] },
+                { id: 6, dialogue: "女儿说：“妈妈，我的手机不见了！”\n妈妈说：“你昨天是不是放在沙发上了？去那儿看看。”", questions: [{ q: "1. 判断对错：手机是在学校丢的。", options: ["对", "错"], answer: "错" }, { q: "2. 妈妈建议女儿去哪里找手机？", options: ["房间", "沙发", "厨房", "教室"], answer: "沙发" }, { q: "3. 女儿为什么着急？", options: ["找不到书", "要迟到了", "手机不见了", "肚子饿了"], answer: "手机不见了" }] },
+                { id: 7, dialogue: "男生说：“我明天要去北京出差。”\n女生说：“真的？你要去几天？”\n男生回答：“三天。”", questions: [{ q: "1. 判断对错：男生明天要去上海工作。", options: ["对", "错"], answer: "错" }, { q: "2. 男生去北京的原因是什么？", options: ["旅游", "看朋友", "出差", "买东西"], answer: "出差" }, { q: "3. 男生计划去北京几天？", options: ["一天", "两天", "三天", "四天"], answer: "三天" }] },
+                { id: 8, dialogue: "服务员说：“您好，您要点什么？”\n客人说：“我要一碗牛肉面，不要辣，谢谢。”", questions: [{ q: "1. 判断对错：客人要吃辣的牛肉面。", options: ["对", "错"], answer: "错" }, { q: "2. 客人点了什么？", options: ["鸡肉饭", "牛肉面", "鱼汤", "炒饭"], answer: "牛肉面" }, { q: "3. 客人对辣椒的要求是什么？", options: ["要多放", "不要放", "放一点", "没有说"], answer: "不要放" }] },
+                { id: 9, dialogue: "男生说：“你昨天的中文演讲真棒！”\n女生说：“谢谢，其实我很紧张，怕说错。”", questions: [{ q: "1. 判断对错：女生觉得她昨天说得很好。", options: ["对", "错"], answer: "错" }, { q: "2. 男生对女生的演讲有什么评价？", options: ["一般", "很棒", "不太好", "没听懂"], answer: "很棒" }, { q: "3. 女生对自己的表现有什么感觉？", options: ["很自信", "很轻松", "很紧张", "很满意"], answer: "很紧张" }] },
+                { id: 10, dialogue: "妈妈说：“别看电视了，快去写作业！”\n儿子说：“我马上就去。”", questions: [{ q: "1. 判断对错：妈妈让儿子多看电视。", options: ["对", "错"], answer: "错" }, { q: "2. 妈妈希望儿子做什么？", options: ["吃饭", "睡觉", "写作业", "看手机"], answer: "写作业" }, { q: "3. 儿子的回答是什么？", options: ["马上就去", "不想写", "写完了", "没听见"], answer: "马上就去" }] },
+                { id: 11, dialogue: "女同学说：“我每天早上六点起床，先跑步，然后吃早饭。”\n男同学说：“哇，你真有规律！”", questions: [{ q: "1. 判断对错：女生每天早上六点吃早饭。", options: ["对", "错"], answer: "错" }, { q: "2. 女生起床后做什么？", options: ["看电视", "吃早饭", "跑步", "刷牙"], answer: "跑步" }, { q: "3. 男生对女生的生活习惯怎么评价？", options: ["没意思", "有规律", "很累", "不健康"], answer: "有规律" }] },
+                { id: 12, dialogue: "老师说：“请大家把手机关掉，现在开始考试。”\n学生说：“好的，老师。”", questions: [{ q: "1. 判断对错：老师说可以用手机做题。", options: ["对", "错"], answer: "错" }, { q: "2. 老师让大家做什么？", options: ["看手机", "出去玩", "考试", "写作业"], answer: "考试" }, { q: "3. 学生怎么回答老师？", options: ["拒绝", "没听见", "说“好的”", "没反应"], answer: "说“好的”" }] },
+                { id: 13, dialogue: "哥哥说：“今天下午我去踢足球，你想一起去吗？”\n弟弟说：“不了，我要去图书馆复习。”", questions: [{ q: "1. 判断对错：弟弟今天下午要去踢足球。", options: ["对", "错"], answer: "错" }, { q: "2. 哥哥下午要做什么？", options: ["去游泳", "去打篮球", "去踢足球", "去学习"], answer: "去踢足球" }, { q: "3. 弟弟要去哪里？", options: ["商店", "图书馆", "学校", "咖啡店"], answer: "图书馆" }] },
+                { id: 14, dialogue: "女的说：“今天的电影票太贵了，我们下次再看吧。”\n男的说：“好吧，我们可以先去吃饭。”", questions: [{ q: "1. 判断对错：他们决定今天去看电影。", options: ["对", "错"], answer: "错" }, { q: "2. 为什么不看电影？", options: ["没时间", "人太多", "没有票", "票太贵了"], answer: "票太贵了" }, { q: "3. 他们最后决定做什么？", options: ["回家", "看电视", "去吃饭", "去逛街"], answer: "去吃饭" }] },
+                { id: 15, dialogue: "小王说：“我的自行车坏了，我得坐公交车上班。”\n朋友说：“那你明天要早点出门，公交车经常很慢。”", questions: [{ q: "1. 判断对错：小王的车子坏了。", options: ["对", "错"], answer: "对" }, { q: "2. 小王明天怎么上班？", options: ["走路", "开车", "坐公交车", "坐地铁"], answer: "坐公交车" }, { q: "3. 朋友对公交车的看法是什么？", options: ["很快", "很慢", "很贵", "很安全"], answer: "很慢" }] },
+                { id: 16, dialogue: "妈妈说：“你做完作业了吗？”\n儿子说：“我还差一点，十分钟就好。”", questions: [{ q: "1. 判断对错：儿子已经做完作业了。", options: ["对", "错"], answer: "错" }, { q: "2. 儿子还需要多少时间完成作业？", options: ["五分钟", "十分钟", "二分钟", "一小时"], answer: "十分钟" }, { q: "3. 妈妈问的是什么？", options: ["你吃饭了吗？", "你去哪里了？", "你做完作业了吗？", "你几点睡觉？"], answer: "你做完作业了吗？" }] }
+            ],
+            reading: [
+                { id: 1, title: "独自旅行", content: "很多人喜欢和朋友一起旅行，但也有越来越多的人选择独自旅行。一个人旅行虽然会有一些不方便，比如行李太重没人帮忙，遇到困难时需要自己解决，但它也有很多好处。" },
+                { id: 2, title: "中国茶文化", content: "中国是茶的故乡，茶文化有几千年的历史。在中国，喝茶不仅是一种生活习惯，更是一种文化的体现。人们常说：“柴米油盐酱醋茶”，说明茶在生活中的重要地位。" },
+                { id: 3, title: "科技与交流", content: "随着科技的发展，越来越多的人使用手机和电脑进行交流。我们可以通过微信、邮件、社交软件与朋友、家人保持联系，甚至和世界各地的人聊天。" },
+                { id: 4, title: "放松自己", content: "现代人的生活节奏越来越快，很多人感到有压力。学生要面对考试、作业，成年人要完成工作任务，照顾家庭。长期（cháng qī）的压力会让人感到疲倦。" },
+                { id: 5, title: "网络购物", content: "过去，人们买东西都要去商店，有时还要排队、花很多时间。但现在，随着互联网的发展，网络购物越来越受欢迎。只要打开手机或电脑，动动手指，就可以买到东西。" },
+                { id: 6, title: "学习外语", content: "在全球化的今天，外语变得越来越重要。会一种以上的语言，不仅可以和更多人交流，还可以了解不同的文化。很多学生从小学就开始学习英语。" },
+                { id: 7, title: "环境保护", content: "环境问题已经成为全球关注的话题。空气污染、水污染、垃圾太多，都会影响我们的生活和健康。保护环境不是一个人的责任，而是每个人都可以参与的事情。" },
+                { id: 8, title: "中国传统节日", content: "中国有很多传统节日，比如春节、中秋节、端午节等等。在这些节日里，家人团聚是一件最重要的事情。无论在外工作多忙，人们都会尽量回家吃饭。" }
+            ]
+        };
+
+        // === 通用图标组件 ===
+        const Icon = ({ name, ...props }) => {
+            useEffect(() => { if (window.lucide) window.lucide.createIcons(); }, [name]);
+            return <i data-lucide={name} {...props}></i>;
+        };
+
+        // === 主应用组件 ===
+        const App = () => {
+            const [state, setState] = useState({ group: null, module: null });
+            const [listeningAnswers, setListeningAnswers] = useState({});
+            const [readingDone, setReadingDone] = useState({});
+            const [isFullScreen, setIsFullScreen] = useState(false);
+
+            const toggleFullScreen = () => {
+                if (!isFullScreen) {
+                    document.documentElement.requestFullscreen?.()?.catch(() => { setIsFullScreen(true); });
+                    setIsFullScreen(true);
+                } else {
+                    if (document.fullscreenElement) document.exitFullscreen?.();
+                    setIsFullScreen(false);
+                }
+            };
+
+            const resetLevel = () => {
+                window.speechSynthesis.cancel();
+                if (state.module) setState(s => ({ ...s, module: null }));
+                else setState(s => ({ ...s, group: null }));
+            };
+
+            return (
+                <div className={`min-h-screen flex flex-col ${isFullScreen ? 'simulated-fullscreen' : ''}`}>
+                    <header className="bg-red-800 text-white p-4 shadow-xl sticky top-0 z-50">
+                        <div className="max-w-4xl mx-auto flex justify-between items-center">
+                            <div className="flex items-center gap-2">
+                                <Icon name="graduation-cap" className="text-yellow-400 w-8 h-8" />
+                                <h1 className="text-xl md:text-2xl font-black italic">汉语桥选拔赛 2025</h1>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={toggleFullScreen} className="p-2 bg-red-900/50 rounded-lg hover:bg-black/20"><Icon name={isFullScreen ? "minimize" : "maximize"} className="w-6 h-6" /></button>
+                                {state.group && <button onClick={resetLevel} className="px-4 py-2 bg-red-900 rounded-lg font-bold flex items-center gap-2 transition-all hover:bg-red-950"><Icon name="chevron-left" className="w-5 h-5" />返回</button>}
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="flex-grow p-4 md:p-8 max-w-4xl mx-auto w-full relative">
+                        {/* 场景一：选择组别 */}
+                        {!state.group && (
+                            <div className="py-12 animate-fade-in text-center">
+                                <h2 className="text-4xl font-black mb-12 text-slate-800">请选择参赛组别</h2>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 max-w-2xl mx-auto">
+                                    <button onClick={() => setState({ group: 'middle', module: null })} className="p-10 bg-white rounded-[3rem] border-4 border-slate-100 hover:border-red-500 hover:shadow-2xl transition-all group">
+                                        <Icon name="users" className="w-16 h-16 text-red-600 mx-auto mb-6 group-hover:scale-110 transition-transform" />
+                                        <span className="text-2xl font-black block text-slate-700">中学生组</span>
+                                    </button>
+                                    <button onClick={() => setState({ group: 'university', module: null })} className="p-10 bg-white rounded-[3rem] border-4 border-slate-100 hover:border-blue-500 hover:shadow-2xl transition-all group">
+                                        <Icon name="graduation-cap" className="w-16 h-16 text-blue-600 mx-auto mb-6 group-hover:scale-110 transition-transform" />
+                                        <span className="text-2xl font-black block text-slate-700">大学生组</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* 场景二：选择模块 */}
+                        {state.group && !state.module && (
+                            <div className="py-12 animate-fade-in text-center">
+                                <h3 className="text-2xl font-bold text-red-800 mb-8">{state.group === 'middle' ? '中学生组' : '大学生组'} · 测试项目</h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 max-w-2xl mx-auto">
+                                    <button onClick={() => setState(s => ({ ...s, module: 'listening' }))} className="p-10 bg-white rounded-[3rem] border-4 border-slate-100 hover:border-red-500 hover:shadow-2xl transition-all group">
+                                        <Icon name="headphones" className="w-12 h-12 text-red-600 mx-auto mb-4" />
+                                        <span className="text-xl font-black block text-slate-700">听力测试</span>
+                                    </button>
+                                    <button onClick={() => setState(s => ({ ...s, module: 'reading' }))} className="p-10 bg-white rounded-[3rem] border-4 border-slate-100 hover:border-emerald-500 hover:shadow-2xl transition-all group">
+                                        <Icon name="book-open" className="w-12 h-12 text-emerald-600 mx-auto mb-4" />
+                                        <span className="text-xl font-black block text-slate-700">阅读理解</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* 场景三：听力测试 */}
+                        {state.group && state.module === 'listening' && (
+                            <ListeningModule 
+                                data={state.group === 'middle' ? middleData.listening : universityData.listening} 
+                                group={state.group}
+                                answers={listeningAnswers} 
+                                setAnswers={setListeningAnswers} 
+                            />
+                        )}
+
+                        {/* 场景四：阅读理解 */}
+                        {state.group && state.module === 'reading' && (
+                            <ReadingModule 
+                                data={state.group === 'middle' ? middleData.reading : universityData.reading} 
+                                doneIds={readingDone} 
+                                setDoneIds={setReadingDone} 
+                            />
+                        )}
+                    </main>
+                </div>
+            );
+        };
+
+        // --- 听力模块逻辑 ---
+        const ListeningModule = ({ data, group, answers, setAnswers }) => {
+            const [activeId, setActiveId] = useState(null);
+            if (activeId !== null) {
+                const item = data.find(d => d.id === activeId);
+                return <ListeningDetail item={item} group={group} answers={answers[`${group}_${item.id}`] || {}} setAnswers={(newAns) => setAnswers(prev => ({ ...prev, [`${group}_${item.id}`]: newAns }))} goBack={() => setActiveId(null)} />;
+            }
+            return (
+                <div className="animate-fade-in max-w-2xl mx-auto">
+                    <div className="text-center mb-10">
+                        <h2 className="text-3xl font-black text-slate-800">听力题目导航</h2>
+                        <p className="text-slate-400 mt-2 font-bold italic">点击题号进行测试</p>
+                    </div>
+                    <div className={`grid ${group === 'middle' ? 'grid-cols-3' : 'grid-cols-4'} gap-6`}>
+                        {data.map(item => {
+                            const isDone = Object.keys(answers[`${group}_${item.id}`] || {}).length === item.questions.length;
+                            return (
+                                <button key={item.id} onClick={() => setActiveId(item.id)} className={`aspect-square rounded-[2rem] text-4xl font-black border-4 transition-all shadow-md flex items-center justify-center ${isDone ? "bg-slate-100 border-slate-200 text-slate-300" : "bg-white border-red-100 text-red-600 hover:scale-105 hover:border-red-500 hover:shadow-xl"}`}>
+                                    {item.id}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        };
+
+        const ListeningDetail = ({ item, group, answers, setAnswers, goBack }) => {
+            const playAudio = (text) => {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'zh-CN'; u.rate = 0.85;
+                window.speechSynthesis.speak(u);
+            };
+
+            const isAllFinished = Object.keys(answers).length === item.questions.length;
+
+            return (
+                <div className="animate-fade-in pb-20">
+                    <button onClick={goBack} className="mb-6 flex items-center font-bold text-slate-400 hover:text-red-600"><Icon name="arrow-left" className="mr-2 w-6 h-6"/>返回题目列表</button>
+                    
+                    <div className="bg-white p-6 md:p-10 rounded-[3rem] shadow-sm border border-slate-100">
+                        <h2 className="text-3xl font-black text-red-800 italic mb-10 border-b pb-6 text-center">第 {item.id} 大题</h2>
+                        
+                        <div className="bg-red-50 p-10 rounded-[2.5rem] mb-12 text-center border-2 border-dashed border-red-200 shadow-inner">
+                            <button onClick={() => playAudio(item.dialogue)} className="bg-red-600 text-white px-10 py-5 rounded-full font-black text-xl flex items-center gap-4 mx-auto hover:bg-red-700 shadow-xl active:scale-95 transition-all">
+                                <Icon name="play" className="w-8 h-8 fill-current" /> 播放题目完整对话
+                            </button>
+                            {group === 'middle' && <p className="mt-4 text-red-400 font-bold italic">盲听模式：对话内容无文本显示</p>}
+                        </div>
+
+                        <div className="space-y-20">
+                            {item.questions.map((q, idx) => (
+                                <div key={idx} className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-200 relative text-center shadow-sm">
+                                    <div className="absolute -top-5 left-1/2 -translate-x-1/2 bg-white border-2 border-slate-200 px-8 py-2 rounded-full font-black text-slate-400 text-sm shadow-sm uppercase">
+                                        问题 {idx + 1}
+                                    </div>
+                                    
+                                    <div className="flex flex-col items-center mt-6">
+                                        {/* 1. 中学生组图片置顶显示 */}
+                                        {group === 'middle' && q.img && (
+                                            <div className="img-display-area">
+                                                <img src={q.img} alt="题目图" onError={(e) => { e.target.parentElement.innerHTML = `<div class="debug-error font-black">⚠️ 找不到图片: ${q.img}</div>`; }} />
+                                            </div>
+                                        )}
+
+                                        {/* 2. 题干文字：中学生组隐藏，大学生组显示 */}
+                                        <div className="mb-8 flex flex-col items-center gap-4 w-full">
+                                            {group === 'university' ? (
+                                                <p className="text-2xl font-bold text-slate-800 text-left w-full px-4">{q.q}</p>
+                                            ) : (
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <button onClick={() => playAudio(q.q)} className="bg-white p-4 rounded-full border-2 border-red-100 text-red-500 shadow-md hover:bg-red-50 hover:scale-110 transition-all"><Icon name="volume-2" className="w-8 h-8" /></button>
+                                                    <span className="text-xs text-slate-300 font-black uppercase">播放本小题问句</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                        
+                                        {/* 3. 选项区域 */}
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-2xl mx-auto">
+                                            {q.options.map((opt, oIdx) => {
+                                                const isSelected = answers[idx] === opt;
+                                                const isCorrect = opt === q.answer;
+                                                const showResult = answers[idx] !== undefined;
+                                                let btnClass = "px-8 py-5 rounded-[1.5rem] border-2 font-black text-lg transition-all flex justify-between items-center shadow-sm ";
+                                                if (!showResult) btnClass += "bg-white border-slate-200 hover:border-red-400 hover:bg-red-50 text-slate-700";
+                                                else {
+                                                    if (isCorrect) btnClass += "bg-green-100 border-green-500 text-green-800 shadow-inner";
+                                                    else if (isSelected) btnClass += "bg-red-100 border-red-500 text-red-800 shadow-inner";
+                                                    else btnClass += "bg-white border-slate-100 text-slate-300 opacity-40";
+                                                }
+                                                return (
+                                                    <button key={oIdx} disabled={showResult} onClick={() => setAnswers({...answers, [idx]: opt})} className={btnClass}>
+                                                        <span className="flex items-center gap-3">
+                                                            <span className="bg-slate-100 w-8 h-8 rounded-lg flex items-center justify-center text-xs opacity-50">{String.fromCharCode(65+oIdx)}</span>
+                                                            {opt}
+                                                        </span>
+                                                        {showResult && isCorrect && <Icon name="check-circle" className="w-6 h-6 text-green-600" />}
+                                                        {showResult && isSelected && !isCorrect && <Icon name="x-circle" className="w-6 h-6 text-red-600" />}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* 4. 中学生组原文展示区 */}
+                        {group === 'middle' && isAllFinished && (
+                            <div className="mt-20 p-10 bg-amber-50 border-4 border-amber-200 rounded-[3rem] animate-fade-in shadow-xl">
+                                <h3 className="text-2xl font-black text-amber-900 mb-6 flex items-center gap-3"><Icon name="book-open-check" /> 听力原文复习</h3>
+                                <div className="bg-white/60 p-8 rounded-2xl border border-amber-100">
+                                    <p className="text-2xl leading-relaxed text-amber-950 font-medium">{item.dialogue}</p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- 阅读模块逻辑 ---
+        const ReadingModule = ({ data, doneIds, setDoneIds }) => {
+            const [activeId, setActiveId] = useState(null);
+            if (activeId !== null) {
+                const item = data.find(d => d.id === activeId);
+                return <ReadingDetail item={item} isDone={doneIds[item.id]} onDone={() => setDoneIds(prev => ({ ...prev, [item.id]: true }))} goBack={() => setActiveId(null)} />;
+            }
+            return (
+                <div className="animate-fade-in max-w-2xl mx-auto text-center">
+                    <h2 className="text-3xl font-black text-slate-800 mb-10">阅读文章导航</h2>
+                    <div className="grid grid-cols-4 gap-5">
+                        {data.map(item => (
+                            <button key={item.id} onClick={() => setActiveId(item.id)} className={`aspect-square rounded-[2rem] text-4xl font-black border-4 transition-all shadow-md flex items-center justify-center ${doneIds[item.id] ? "bg-slate-100 border-slate-200 text-slate-300" : "bg-white border-emerald-100 text-emerald-600 hover:scale-105 hover:border-emerald-500 hover:shadow-xl"}`}>
+                                {item.id}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const ReadingDetail = ({ item, isDone, onDone, goBack }) => {
+            const [timer, setTimer] = useState(30);
+            const [isStarted, setIsStarted] = useState(false);
+            const timerRef = useRef(null);
+
+            const startTimer = () => {
+                setIsStarted(true);
+                timerRef.current = setInterval(() => {
+                    setTimer(prev => {
+                        if (prev <= 1) { clearInterval(timerRef.current); return 0; }
+                        return prev - 1;
+                    });
+                }, 1000);
+            };
+
+            return (
+                <div className="animate-fade-in">
+                    <button onClick={goBack} className="mb-6 font-bold text-slate-400 hover:text-emerald-600 flex items-center transition-colors"><Icon name="arrow-left" className="mr-2 w-6 h-6"/>返回列表</button>
+                    <div className="bg-white rounded-[3rem] shadow-xl overflow-hidden border border-slate-100">
+                        <div className="bg-emerald-600 p-8 text-white flex justify-between items-center">
+                            <h3 className="text-2xl font-black tracking-tight">{item.title || "阅读短文"}</h3>
+                            <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-2 bg-black/20 px-6 py-2 rounded-2xl border border-white/20"><Icon name="clock" className="w-6 h-6" /><span className="font-mono text-3xl font-black">{timer.toString().padStart(2, '0')}s</span></div>
+                                {!isStarted && <button onClick={startTimer} className="bg-white text-emerald-600 px-6 py-2 rounded-xl font-black hover:bg-emerald-50 shadow-lg">开始计时</button>}
+                            </div>
+                        </div>
+                        <div className={`p-10 md:p-16 transition-all duration-1000 ${!isStarted ? 'blur-2xl grayscale select-none opacity-20' : 'opacity-100'}`}>
+                            <p className="text-3xl leading-[1.8] text-slate-700 text-justify font-medium">{item.content}</p>
+                        </div>
+                        {isStarted && (
+                            <div className="p-12 bg-slate-50 border-t flex justify-center">
+                                {!isDone ? <button onClick={() => { onDone(); goBack(); }} className="bg-emerald-600 text-white px-14 py-6 rounded-[2rem] font-black text-2xl hover:bg-emerald-700 shadow-xl">完成阅读任务</button> : <div className="text-emerald-600 font-black text-2xl bg-emerald-50 px-10 py-5 rounded-[2rem] border-2 border-emerald-200">任务已完成</div>}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
